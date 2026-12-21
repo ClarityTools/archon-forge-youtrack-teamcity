@@ -557,7 +557,8 @@ def checks_commit(request: Mapping, cfg: TeamCityConfig, http: Http) -> dict:
         "runsPending": runs_pending(summary),
         "repo": dict(repo),
         # A named branch is the default branch read, answered for the name asked: the host matches `branch` to it.
-        # The default branch form names the branch when its name is known, never the `<default>` marker.
+        # The default branch form names `default_branch_name` when it is set, else the configured default branch,
+        # which is the literal `<default>` marker when TeamCity's default-branch builds carry no branch name.
         "branch": named
         if named is not None
         else (cfg.default_branch_name or branch if branch is not None else None),
