@@ -1,0 +1,1148 @@
+{
+  "source": {
+    "project": "Archon",
+    "tag": "v0.20.2",
+    "commit": "ab9e3062a45bc5dc77533fbad55538b1cc0ed251",
+    "files": [
+      "packages/forge/src/operations.ts",
+      "packages/forge/src/lifecycle.ts",
+      "packages/forge/src/identity.ts",
+      "packages/forge/src/response-match.ts"
+    ],
+    "note": "Hand transcription of the zod schemas for the operations this plugin answers itself (the tracker operations), plus the response envelope, the error kinds, the mutation failure evidence and the plugin metadata. A JSON Schema subset: $ref, allOf, anyOf, type, enum, const, required, properties, items, minItems, uniqueItems, minLength, pattern, minimum, maximum. The checks zod does in code (the body of workitem.create begins with its marker) are in tracker_requests.py. When Archon moves, compare these files at the new tag and change this file in the same commit."
+  },
+  "operations": [
+    "resolve",
+    "checks.state",
+    "checks.commit",
+    "checks.logs",
+    "workitem.view",
+    "pr.view",
+    "repo.labels.list",
+    "pr.reviews",
+    "pr.threads",
+    "workitem.list",
+    "workitem.label.added",
+    "workitem.opened",
+    "workitem.search",
+    "workitem.comments",
+    "pr.merge-state",
+    "pr.head",
+    "pr.files",
+    "repo.file",
+    "actor.self",
+    "repo.overview",
+    "pr.merge",
+    "checks.rerun",
+    "pr.create",
+    "pr.edit-body",
+    "pr.ready",
+    "pr.draft",
+    "pr.close",
+    "comment.upsert",
+    "workitem.comment.upsert",
+    "workitem.create",
+    "workitem.close",
+    "workitem.labels.set",
+    "workitem.label.add",
+    "workitem.label.remove",
+    "workitem.assignee.add",
+    "workitem.assignee.remove",
+    "repo.label.ensure",
+    "pr.thread.reply",
+    "pr.thread.resolve",
+    "pr.review.submit",
+    "workitem.edit-body",
+    "attachment.put"
+  ],
+  "mutations": [
+    "pr.merge",
+    "checks.rerun",
+    "pr.create",
+    "pr.edit-body",
+    "pr.ready",
+    "pr.draft",
+    "pr.close",
+    "comment.upsert",
+    "workitem.comment.upsert",
+    "workitem.create",
+    "workitem.close",
+    "workitem.labels.set",
+    "workitem.label.add",
+    "workitem.label.remove",
+    "workitem.assignee.add",
+    "workitem.assignee.remove",
+    "repo.label.ensure",
+    "pr.thread.reply",
+    "pr.thread.resolve",
+    "pr.review.submit",
+    "workitem.edit-body",
+    "attachment.put"
+  ],
+  "errorKinds": [
+    "unavailable",
+    "rate_limited",
+    "no_plugin_for_host",
+    "unsupported_op",
+    "no_credential",
+    "authorization",
+    "not_found",
+    "conflict",
+    "forge_error",
+    "invalid_request",
+    "invalid_response",
+    "duplicate_host",
+    "process_failed",
+    "timeout"
+  ],
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trimmed": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "oneLine": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\r\\n]+$"
+    },
+    "datetime": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https?://\\S+$"
+    },
+    "repo": {
+      "type": "object",
+      "required": ["host", "path"],
+      "properties": {
+        "host": {
+          "$ref": "#/$defs/trimmed"
+        },
+        "path": {
+          "$ref": "#/$defs/trimmed"
+        },
+        "hostClaim": {
+          "const": true
+        }
+      }
+    },
+    "ref": {
+      "type": "object",
+      "required": ["repo", "number"],
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/repo"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "subject": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["kind", "ref"],
+          "properties": {
+            "kind": {
+              "const": "issue"
+            },
+            "ref": {
+              "$ref": "#/$defs/ref"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "ref"],
+          "properties": {
+            "kind": {
+              "const": "pr"
+            },
+            "ref": {
+              "$ref": "#/$defs/ref"
+            }
+          }
+        }
+      ]
+    },
+    "actor": {
+      "type": "object",
+      "required": ["host", "id", "login"],
+      "properties": {
+        "host": {
+          "$ref": "#/$defs/trimmed"
+        },
+        "id": {
+          "$ref": "#/$defs/trimmed"
+        },
+        "login": {
+          "type": ["string", "null"]
+        },
+        "type": {
+          "enum": ["user", "bot", "organization", null]
+        }
+      }
+    },
+    "labelNames": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/text"
+      },
+      "uniqueItems": true
+    },
+    "workItemRecord": {
+      "type": "object",
+      "required": ["ref", "kind", "url", "state"],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "kind": {
+          "const": "issue"
+        },
+        "url": {
+          "$ref": "#/$defs/url"
+        },
+        "state": {
+          "enum": ["open", "closed"]
+        }
+      }
+    },
+    "subjectRecord": {
+      "type": "object",
+      "required": ["ref", "kind", "url", "state"],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "kind": {
+          "enum": ["issue", "pr"]
+        },
+        "url": {
+          "$ref": "#/$defs/url"
+        },
+        "state": {
+          "enum": ["open", "closed"]
+        }
+      }
+    },
+    "commentRecord": {
+      "type": "object",
+      "required": ["ref", "id", "url", "bodyDigest"],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "url": {
+          "$ref": "#/$defs/url"
+        },
+        "bodyDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "labelRecord": {
+      "type": "object",
+      "required": ["name", "color", "descriptionDigest"],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "color": {
+          "$ref": "#/$defs/text"
+        },
+        "descriptionDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "target": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ref"
+        },
+        {
+          "$ref": "#/$defs/repo"
+        }
+      ]
+    },
+    "applied": {
+      "type": "object",
+      "required": ["target", "outcome", "changed"],
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/target"
+        },
+        "outcome": {
+          "const": "applied"
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "mutationFailure": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["op", "target", "outcome"],
+          "properties": {
+            "op": {
+              "$ref": "#/$defs/text"
+            },
+            "target": {
+              "$ref": "#/$defs/target"
+            },
+            "workitem": {
+              "$ref": "#/$defs/subjectRecord"
+            },
+            "label": {
+              "$ref": "#/$defs/labelRecord"
+            },
+            "outcome": {
+              "const": "refused"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["op", "target", "outcome", "leaveBehind"],
+          "properties": {
+            "op": {
+              "$ref": "#/$defs/text"
+            },
+            "target": {
+              "$ref": "#/$defs/target"
+            },
+            "workitem": {
+              "$ref": "#/$defs/subjectRecord"
+            },
+            "comment": {
+              "$ref": "#/$defs/commentRecord"
+            },
+            "label": {
+              "$ref": "#/$defs/labelRecord"
+            },
+            "outcome": {
+              "const": "verification_failed"
+            },
+            "leaveBehind": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["op", "target", "outcome"],
+          "properties": {
+            "op": {
+              "$ref": "#/$defs/text"
+            },
+            "target": {
+              "$ref": "#/$defs/target"
+            },
+            "workitem": {
+              "$ref": "#/$defs/subjectRecord"
+            },
+            "label": {
+              "$ref": "#/$defs/labelRecord"
+            },
+            "outcome": {
+              "const": "outcome_unknown"
+            }
+          }
+        }
+      ]
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "requests": {
+    "workitem.view": {
+      "required": ["ref"],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        }
+      }
+    },
+    "workitem.comments": {
+      "required": ["subject"],
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/subject"
+        }
+      }
+    },
+    "workitem.list": {
+      "required": ["repo", "label"],
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/repo"
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "workitem.label.added": {
+      "required": ["subject", "name"],
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "workitem.opened": {
+      "required": ["repo", "since"],
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/repo"
+        },
+        "since": {
+          "$ref": "#/$defs/datetime"
+        }
+      }
+    },
+    "workitem.search": {
+      "required": ["repo", "text"],
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/repo"
+        },
+        "text": {
+          "$ref": "#/$defs/trimmed"
+        },
+        "kind": {
+          "enum": ["issue", "pr"]
+        },
+        "state": {
+          "enum": ["open", "closed", "any"]
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "workitem.create": {
+      "required": ["repo", "title", "body", "marker"],
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/repo"
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "body": {
+          "$ref": "#/$defs/text"
+        },
+        "marker": {
+          "$ref": "#/$defs/oneLine"
+        },
+        "labels": {
+          "$ref": "#/$defs/labelNames"
+        }
+      }
+    },
+    "workitem.labels.set": {
+      "required": ["ref", "labels"],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "labels": {
+          "$ref": "#/$defs/labelNames"
+        }
+      }
+    },
+    "workitem.label.add": {
+      "required": ["subject", "name"],
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "workitem.label.remove": {
+      "required": ["subject", "name"],
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "workitem.comment.upsert": {
+      "required": ["subject", "marker", "body"],
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "marker": {
+          "$ref": "#/$defs/oneLine"
+        },
+        "body": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "workitem.close": {
+      "required": ["ref", "reason"],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "reason": {
+          "enum": ["completed", "not_planned", "duplicate"]
+        }
+      }
+    },
+    "workitem.edit-body": {
+      "required": ["ref", "body"],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "body": {
+          "type": "string"
+        }
+      }
+    },
+    "repo.labels.list": {
+      "required": ["repo"],
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/repo"
+        }
+      }
+    },
+    "repo.label.ensure": {
+      "required": ["repo", "name", "color", "description"],
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/repo"
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{6}$"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "workitem.assignee.add": {
+      "required": ["ref", "login"],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "login": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "workitem.assignee.remove": {
+      "required": ["ref", "login"],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "login": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    }
+  },
+  "results": {
+    "workitem.view": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/subjectRecord"
+        },
+        {
+          "required": ["title", "body"],
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "labels": {
+              "$ref": "#/$defs/labelNames"
+            },
+            "author": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/actor"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "workitem.comments": {
+      "required": ["workitem", "comments"],
+      "properties": {
+        "workitem": {
+          "$ref": "#/$defs/subjectRecord"
+        },
+        "comments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "author", "url", "body"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/text"
+              },
+              "author": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/actor"
+                  }
+                ]
+              },
+              "url": {
+                "$ref": "#/$defs/url"
+              },
+              "body": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "workitem.list": {
+      "required": ["repo", "label", "items"],
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/repo"
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/subjectRecord"
+              },
+              {
+                "properties": {
+                  "updatedAt": {
+                    "$ref": "#/$defs/datetime"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "workitem.label.added": {
+      "required": ["subject", "name", "added"],
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "added": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": ["id", "at", "actor"],
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/text"
+                },
+                "at": {
+                  "$ref": "#/$defs/datetime"
+                },
+                "actor": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/actor"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "workitem.opened": {
+      "required": ["repo", "since", "items"],
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/repo"
+        },
+        "since": {
+          "$ref": "#/$defs/datetime"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/workItemRecord"
+              },
+              {
+                "required": ["createdAt"],
+                "properties": {
+                  "createdAt": {
+                    "$ref": "#/$defs/datetime"
+                  },
+                  "author": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/actor"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "workitem.search": {
+      "required": ["repo", "text", "items", "truncated"],
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/repo"
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/subjectRecord"
+              },
+              {
+                "required": ["title", "updatedAt"],
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "$ref": "#/$defs/datetime"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "repo.labels.list": {
+      "required": ["repo", "labels"],
+      "properties": {
+        "repo": {
+          "$ref": "#/$defs/repo"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "workitem.create": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/applied"
+        },
+        {
+          "required": ["workitem", "markerDigest", "titleDigest", "bodyDigest"],
+          "properties": {
+            "workitem": {
+              "$ref": "#/$defs/workItemRecord"
+            },
+            "markerDigest": {
+              "$ref": "#/$defs/digest"
+            },
+            "titleDigest": {
+              "$ref": "#/$defs/digest"
+            },
+            "bodyDigest": {
+              "$ref": "#/$defs/digest"
+            },
+            "labels": {
+              "$ref": "#/$defs/labelNames"
+            }
+          }
+        }
+      ]
+    },
+    "workitem.labels.set": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/applied"
+        },
+        {
+          "required": ["workitem", "labels"],
+          "properties": {
+            "workitem": {
+              "$ref": "#/$defs/workItemRecord"
+            },
+            "labels": {
+              "$ref": "#/$defs/labelNames"
+            }
+          }
+        }
+      ]
+    },
+    "workitem.label.add": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/applied"
+        },
+        {
+          "required": ["workitem", "labels"],
+          "properties": {
+            "workitem": {
+              "$ref": "#/$defs/subjectRecord"
+            },
+            "labels": {
+              "$ref": "#/$defs/labelNames"
+            }
+          }
+        }
+      ]
+    },
+    "workitem.label.remove": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/applied"
+        },
+        {
+          "required": ["workitem", "labels"],
+          "properties": {
+            "workitem": {
+              "$ref": "#/$defs/subjectRecord"
+            },
+            "labels": {
+              "$ref": "#/$defs/labelNames"
+            }
+          }
+        }
+      ]
+    },
+    "workitem.comment.upsert": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/applied"
+        },
+        {
+          "required": ["workitem", "comment"],
+          "properties": {
+            "workitem": {
+              "$ref": "#/$defs/subjectRecord"
+            },
+            "comment": {
+              "$ref": "#/$defs/commentRecord"
+            },
+            "markerDigest": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        }
+      ]
+    },
+    "workitem.close": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/applied"
+        },
+        {
+          "required": ["workitem", "reason"],
+          "properties": {
+            "workitem": {
+              "$ref": "#/$defs/workItemRecord"
+            },
+            "reason": {
+              "enum": ["completed", "not_planned", "duplicate"]
+            }
+          }
+        }
+      ]
+    },
+    "workitem.edit-body": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/applied"
+        },
+        {
+          "required": ["workitem", "bodyDigest"],
+          "properties": {
+            "workitem": {
+              "$ref": "#/$defs/workItemRecord"
+            },
+            "bodyDigest": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        }
+      ]
+    },
+    "repo.label.ensure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/applied"
+        },
+        {
+          "required": ["label"],
+          "properties": {
+            "label": {
+              "$ref": "#/$defs/labelRecord"
+            }
+          }
+        }
+      ]
+    },
+    "workitem.assignee.add": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/applied"
+        },
+        {
+          "required": ["workitem", "assignees"],
+          "properties": {
+            "workitem": {
+              "$ref": "#/$defs/workItemRecord"
+            },
+            "assignees": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "workitem.assignee.remove": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/applied"
+        },
+        {
+          "required": ["workitem", "assignees"],
+          "properties": {
+            "workitem": {
+              "$ref": "#/$defs/workItemRecord"
+            },
+            "assignees": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "anyOf": [
+      {
+        "type": "object",
+        "required": ["operationId", "ok", "result"],
+        "properties": {
+          "operationId": {
+            "$ref": "#/$defs/text"
+          },
+          "ok": {
+            "const": true
+          },
+          "result": {
+            "type": "object",
+            "required": ["op", "value"],
+            "properties": {
+              "op": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "object",
+        "required": ["operationId", "ok", "error"],
+        "properties": {
+          "operationId": {
+            "$ref": "#/$defs/text"
+          },
+          "ok": {
+            "const": false
+          },
+          "error": {
+            "type": "object",
+            "required": ["kind", "message"],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "unavailable",
+                  "rate_limited",
+                  "no_plugin_for_host",
+                  "unsupported_op",
+                  "no_credential",
+                  "authorization",
+                  "not_found",
+                  "conflict",
+                  "forge_error",
+                  "invalid_request",
+                  "invalid_response",
+                  "duplicate_host",
+                  "process_failed",
+                  "timeout"
+                ]
+              },
+              "message": {
+                "$ref": "#/$defs/text"
+              },
+              "status": {
+                "type": "integer"
+              },
+              "exitCode": {
+                "type": ["integer", "null"]
+              },
+              "retryAt": {
+                "$ref": "#/$defs/datetime"
+              }
+            }
+          },
+          "mutation": {
+            "$ref": "#/$defs/mutationFailure"
+          }
+        }
+      }
+    ]
+  },
+  "metadata": {
+    "type": "object",
+    "required": [
+      "protocol",
+      "name",
+      "version",
+      "forge",
+      "hosts",
+      "capabilities"
+    ],
+    "properties": {
+      "protocol": {
+        "const": 1
+      },
+      "name": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "version": {
+        "$ref": "#/$defs/text"
+      },
+      "forge": {
+        "$ref": "#/$defs/text"
+      },
+      "hosts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "capabilities": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "token_env": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "mutationConditions": {
+        "type": "object"
+      },
+      "remedies": {
+        "type": "object"
+      },
+      "display": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/text"
+          },
+          "icon": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
