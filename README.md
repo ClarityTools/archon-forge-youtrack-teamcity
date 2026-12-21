@@ -52,3 +52,7 @@ or a live GitHub. [`archon_forge/README.md`](archon_forge/README.md) lists what 
 python3 -m pip install pytest
 python3 -m pytest archon_forge/tests -q -p no:cacheprovider
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
