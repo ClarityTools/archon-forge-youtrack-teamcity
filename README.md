@@ -16,6 +16,12 @@ configuration switches them on.
 
 ## Install
 
+Clone a release tag to a fixed directory:
+
+```sh
+git clone --branch v0.1.0 https://github.com/ClarityTools/archon-forge-youtrack-teamcity.git /opt/archon-forge
+```
+
 Archon runs a forge plugin written in Python from its own configuration, `~/.archon/config.yaml`:
 
 ```yaml
@@ -24,7 +30,7 @@ forge:
     - plugin: github
       command: /absolute/path/to/python3
       args:
-        - /absolute/path/to/archon_forge/plugin.py
+        - /opt/archon-forge/archon_forge/plugin.py
         - --config
         - /absolute/path/to/forge.json
 ```
@@ -41,6 +47,20 @@ Then check it:
 archon forge check --json --data '{"host":"github.com"}'
 ```
 
+## Update
+
+`archon plugin update` does not manage this plugin, because Archon runs it from configuration rather than from a
+release install. Move the clone to the newer tag, restart a running `archon serve`, then run `archon forge check`
+again:
+
+```sh
+git -C /opt/archon-forge fetch --tags
+git -C /opt/archon-forge checkout v0.2.0
+```
+
+The configuration keeps pointing at the same `plugin.py`, so nothing else changes. To go back, check out the
+previous tag.
+
 ## Status
 
 Tested against a fake YouTrack, a fake TeamCity and a fake stock plugin. It has not yet run against a live YouTrack
@@ -49,7 +69,7 @@ or a live GitHub. [`archon_forge/README.md`](archon_forge/README.md) lists what 
 ## Develop
 
 ```sh
-python3 -m pip install pytest
+python3 -m pip install "pytest>=8"
 python3 -m pytest archon_forge/tests -q -p no:cacheprovider
 ```
 
