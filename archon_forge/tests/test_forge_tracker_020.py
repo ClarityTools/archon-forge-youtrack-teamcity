@@ -391,7 +391,7 @@ def test_a_ticket_with_two_tags_of_one_name_answers_each_label_once(world):
 def test_upsert_receipt_carries_the_marker_digest_when_nothing_changed(world):
     _, fake = world
     key = fake.add_issue(1)
-    fake.add_comment(key, BODY)
+    fake.add_comment(key, BODY, author="plugin")
     value = run(
         world,
         "workitem.comment.upsert",

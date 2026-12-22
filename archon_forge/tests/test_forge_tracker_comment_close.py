@@ -50,7 +50,7 @@ def test_upsert_creates_the_comment_when_none_carries_the_marker(world):
 
 def test_upsert_replaces_the_marked_comment_in_place(world):
     _, fake = world
-    cid = fake.add_comment("DEMO-4", f"{MARKER}\nold text")
+    cid = fake.add_comment("DEMO-4", f"{MARKER}\nold text", author="plugin")
     fake.add_comment("DEMO-4", "unrelated")
     value = upsert(world)["result"]["value"]
     assert value["changed"] is True and value["comment"]["id"] == cid
@@ -63,17 +63,32 @@ def test_upsert_replaces_the_marked_comment_in_place(world):
     )
 
 
+def test_upsert_leaves_another_accounts_marked_comment_and_writes_its_own(world):
+    _, fake = world
+    theirs = fake.add_comment("DEMO-4", f"{MARKER}\nold text", author="earlier")
+    fake.on("POST", f"/api/issues/DEMO-4/comments/{theirs}", 403)
+    first = upsert(world)["result"]["value"]
+    again = upsert(world, body=BODY + "\nmore")["result"]["value"]
+    assert first["changed"] is True and first["comment"]["id"] != theirs
+    assert again["comment"]["id"] == first["comment"]["id"]
+    comments = fake.issues["DEMO-4"]["comments"]
+    assert [c["text"] for c in comments] == [
+        f"{MARKER}\nold text",
+        BODY + "\nmore",
+    ]
+
+
 def test_upsert_with_the_same_text_changes_nothing(world):
     _, fake = world
-    fake.add_comment("DEMO-4", BODY)
+    fake.add_comment("DEMO-4", BODY, author="plugin")
     value = upsert(world)["result"]["value"]
     assert value["changed"] is False and fake.writes == []
 
 
 def test_upsert_with_two_marked_comments_is_a_conflict_and_writes_nothing(world):
     _, fake = world
-    fake.add_comment("DEMO-4", f"{MARKER}\none")
-    fake.add_comment("DEMO-4", f"{MARKER}\ntwo")
+    fake.add_comment("DEMO-4", f"{MARKER}\none", author="plugin")
+    fake.add_comment("DEMO-4", f"{MARKER}\ntwo", author="plugin")
     body = upsert(world)
     assert (
         body["error"]["kind"] == "conflict"
@@ -84,7 +99,7 @@ def test_upsert_with_two_marked_comments_is_a_conflict_and_writes_nothing(world)
 
 def test_upsert_ignores_deleted_comments_and_matches_the_whole_first_line(world):
     _, fake = world
-    fake.add_comment("DEMO-4", f"{MARKER}\ngone", deleted=True)
+    fake.add_comment("DEMO-4", f"{MARKER}\ngone", author="plugin", deleted=True)
     fake.add_comment("DEMO-4", f"{MARKER} more\nnot the marker line")
     value = upsert(world)["result"]["value"]
     assert value["changed"] is True and len(fake.issues["DEMO-4"]["comments"]) == 3

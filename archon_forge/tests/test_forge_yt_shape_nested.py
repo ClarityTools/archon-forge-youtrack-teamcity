@@ -66,7 +66,7 @@ def test_a_comment_whose_deleted_is_not_a_bool_or_null_refuses_the_upsert_before
     cfg = harness.write_config(tmp_path)
     fake = Poke(comments=_rows(lambda r: {**r, "deleted": value}))
     key = fake.add_issue(3)
-    fake.add_comment(key, f"{MARKER}\nold")
+    fake.add_comment(key, f"{MARKER}\nold", author="plugin")
     out = tracker_run(
         cfg,
         fake,

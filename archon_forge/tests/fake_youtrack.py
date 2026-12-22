@@ -23,6 +23,11 @@ T0 = 1_700_000_000_000  # an arbitrary epoch in milliseconds
 READ_METHODS = {"GET"}
 
 
+def _number(name: str) -> int:
+    """The same number for a name in every run, and a different one for every name."""
+    return int.from_bytes(name.encode(), "big")
+
+
 class Failure(OSError):
     """Raised by a fake rule to emulate a transport failure (no HTTP answer)."""
 
@@ -90,7 +95,7 @@ class FakeYouTrack:
             "tag_ids": tag_ids,
             "created": created,
             "updated": updated if updated is not None else created,
-            "reporter": {"id": f"1-{abs(hash(reporter)) % 1000}", "login": reporter},
+            "reporter": {"id": f"1-{_number(reporter)}", "login": reporter},
             "comments": [],
             "activities": [],
             "assignee": None,
@@ -107,7 +112,7 @@ class FakeYouTrack:
                 "text": text,
                 "deleted": deleted,
                 "created": T0 + int(cid.split("-")[1]),
-                "author": {"id": f"1-{abs(hash(author)) % 1000}", "login": author},
+                "author": {"id": f"1-{_number(author)}", "login": author},
             }
         )
         return cid
@@ -124,7 +129,7 @@ class FakeYouTrack:
         event = {
             "id": self._uid("7"),
             "timestamp": timestamp,
-            "author": {"id": f"1-{abs(hash(author)) % 1000}", "login": author},
+            "author": {"id": f"1-{_number(author)}", "login": author},
             "category": {"id": "TagsCategory"},
             "added": [] if removed else [{"id": tag_id, "name": tag}],
             "removed": [{"id": tag_id, "name": tag}] if removed else [],
@@ -227,6 +232,8 @@ class FakeYouTrack:
     ) -> tuple[int, Any]:
         if path == "/api/admin/projects" and method == "GET":
             return 200, [{"id": self.project_id, "shortName": self.project}]
+        if path == "/api/users/me" and method == "GET":
+            return 200, {"id": f"1-{_number('plugin')}", "login": "plugin"}
         if path == "/api/tags":
             if method == "GET":
                 return 200, list(self.tags)

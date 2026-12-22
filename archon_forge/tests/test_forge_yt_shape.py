@@ -96,7 +96,7 @@ def test_comment_upsert_refuses_comment_rows_that_lack_text(tmp_path):
         Drop(harness.PROJECT, comments=("text",)),
     )
     key = fake.add_issue(3)
-    fake.add_comment(key, f"{MARKER}\nold")
+    fake.add_comment(key, f"{MARKER}\nold", author="plugin")
     out = tracker_run(
         cfg,
         fake,

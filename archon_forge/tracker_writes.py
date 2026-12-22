@@ -19,7 +19,7 @@ from .config import LOGIN
 from .protocol import VERIFICATION_FAILED, OpError, digest, target_of
 from .yt_access import Ctx
 
-COMMENT_FIELDS = "id,text,deleted"
+COMMENT_FIELDS = "id,text,deleted,author(id)"
 STATE_TYPE = "StateIssueCustomField"
 DATE_TYPE = "DateIssueCustomField"
 RECOVERY_SCAN = (
@@ -357,6 +357,11 @@ def workitem_comment_upsert(ctx: Ctx, req: dict[str, Any]) -> dict[str, Any]:
         for c in ctx.api.pages(path, COMMENT_FIELDS)
         if not c.get("deleted") and first_line(c.get("text")) == marker
     ]
+    if marked:
+        # Another account's comment can carry the marker (an earlier Archon that signed in as someone else). YouTrack
+        # can refuse to let us edit it, so only our own comment is replaced.
+        me = ctx.api.get("/api/users/me", fields="id")["id"]
+        marked = [c for c in marked if (c.get("author") or {}).get("id") == me]
     if len(marked) > 1:
         raise OpError(
             "conflict", "more than one comment carries this marker; none was changed"
