@@ -371,6 +371,41 @@ def test_search_orders_by_update_and_says_when_more_matched(world):
     assert len(exact["items"]) == 5 and exact["truncated"] is False
 
 
+def test_search_pages_a_backlog_the_way_the_software_factory_pack_does(world):
+    """The pack asks for `sort:updated-desc`, then for `updated:<` the last one it got, until nothing is left."""
+    _, fake = world
+    for n in range(1, 6):
+        fake.add_issue(n, f"ticket {n}", "x", updated=T0 + n * 1000)
+    text, seen, rounds = "sort:updated-desc", [], 0
+    while True:
+        value = run(world, "workitem.search", repo=REPO, text=text, limit=2)["result"][
+            "value"
+        ]
+        assert value["text"] == text
+        seen += [i["ref"]["number"] for i in value["items"]]
+        rounds += 1
+        if not value["truncated"]:
+            break
+        text = f"updated:<{value['items'][-1]['updatedAt']}"
+    assert seen == [5, 4, 3, 2, 1] and rounds == 3
+    sent = "".join(c[1] for c in fake.calls)
+    assert "sort%3Aupdated-desc" not in sent and "updated%3A%3C" not in sent
+
+
+def test_search_keeps_the_words_beside_a_paging_qualifier(world):
+    _, fake = world
+    fake.add_issue(1, "needle", "x")
+    fake.add_issue(2, "other", "x")
+    value = run(world, "workitem.search", repo=REPO, text="needle sort:updated-desc")
+    assert [i["ref"]["number"] for i in value["result"]["value"]["items"]] == [1]
+
+
+@pytest.mark.parametrize("moment", ["2026-12-01T10:00:00", "2026-13-41T10:00:00Z"])
+def test_search_refuses_a_time_it_cannot_read(world, moment):
+    answer = run(world, "workitem.search", repo=REPO, text=f"updated:<{moment}")
+    assert answer["error"]["kind"] == "invalid_request"
+
+
 def test_search_never_returns_another_project_even_if_the_query_escapes(world):
     _, fake = world
     fake.add_issue(1, "match", "x")

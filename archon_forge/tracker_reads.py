@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from .protocol import OpError
@@ -17,6 +19,10 @@ ACTIVITY_FIELDS = "id,timestamp,author(id,login),added(id,name),removed(id,name)
 LIST_FIELDS = "idReadable,updated,tags(id,name),customFields(name,value(name))"
 OPENED_FIELDS = "idReadable,created,reporter(id,login),customFields(name,value(name))"
 SEARCH_FIELDS = "idReadable,summary,updated,customFields(name,value(name))"
+# The two qualifiers in the code host's search language that the software factory pack pages a backlog with. YouTrack
+# does not know them: it reads the first as words to find, and refuses the second.
+SORT_QUALIFIER = re.compile(r"(?<!\S)sort:updated-desc(?!\S)")
+BEFORE_QUALIFIER = re.compile(r"(?<!\S)updated:<(\d{4}-\d\d-\d\dT\S+)")
 COMMENT_ANCHOR = "#focus=Comments-{id}"
 
 
@@ -150,6 +156,21 @@ def workitem_opened(ctx: Ctx, req: dict[str, Any]) -> dict[str, Any]:
     return {"repo": req["repo"], "since": req["since"], "items": items}
 
 
+def _search_text(text: str) -> tuple[str, int | None]:
+    """The search text without the pack's paging qualifiers, and the time (ms) that every match was updated before."""
+    before = None
+    for moment in BEFORE_QUALIFIER.findall(text):
+        try:
+            ms = to_ms(moment.replace("Z", "+00:00"))
+        except ValueError:
+            raise OpError(
+                "invalid_request", "`updated:<` needs an ISO time with an offset"
+            ) from None
+        before = ms if before is None else min(before, ms)
+    text = SORT_QUALIFIER.sub("", BEFORE_QUALIFIER.sub("", text))
+    return text.strip(), before
+
+
 def workitem_search(ctx: Ctx, req: dict[str, Any]) -> dict[str, Any]:
     state, limit = req.get("state", "open"), req.get("limit", SEARCH_DEFAULT_LIMIT)
     base = {"repo": req["repo"], "text": req["text"]}
@@ -159,11 +180,16 @@ def workitem_search(ctx: Ctx, req: dict[str, Any]) -> dict[str, Any]:
             "items": [],
             "truncated": False,
         }  # the tracker holds no pull requests
+    text, before = _search_text(req["text"])
     parts = [
         ctx.project_clause(),
-        f"({req['text'].strip()})",
+        f"({text})" if text else "",
         ctx.state_clause(state),
     ]
+    if before is not None:
+        # YouTrack reads a day in the account's time zone, so ask for a day more and compare the exact time below.
+        day = datetime.fromtimestamp(before / 1000, tz=timezone.utc) + timedelta(days=1)
+        parts.append(f"updated: * .. {day:%Y-%m-%d}")
     query = " and ".join(p for p in parts if p) + " sort by: updated desc"
     mine: list[dict[str, Any]] = []
     skip, exhausted, seen = 0, False, set()
@@ -194,9 +220,12 @@ def workitem_search(ctx: Ctx, req: dict[str, Any]) -> dict[str, Any]:
         if not chunk:
             exhausted = True
             break
-        mine += ctx.admitted(
-            _unseen(chunk, seen), state=state
-        )  # the text is the tracker's language: it can widen the filter
+        # the text is the tracker's language: it can widen the filter
+        mine += [
+            i
+            for i in ctx.admitted(_unseen(chunk, seen), state=state)
+            if before is None or i["updated"] < before
+        ]
         skip += len(chunk)
         if len(mine) > limit:
             break
