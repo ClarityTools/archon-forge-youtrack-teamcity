@@ -2,7 +2,8 @@
 
 An operation is forwarded unchanged: the same stdin goes to `<stock> op <OPERATION>` and the child's
 stdout and exit code come back byte for byte. The stock plugin's own `metadata` is read once per run to
-learn what it really supports; an operation it lacks is `unsupported_op`, never forwarded.
+learn what it really supports; an operation it lacks is `unsupported_op`, never forwarded. One operation can be held
+back: `pr.ready`, when the configuration sets `max_changes_in_ci` (`ci_slots.py`).
 
 The child gets a short environment: the same allow-list Archon gives a plugin, plus the one token and the
 server URL the stock plugin reads. Nothing else of ours reaches it. Its stderr comes back with the token
@@ -17,9 +18,10 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
-from . import protocol
+from . import ci_slots, protocol
 from .config import Config
-from .protocol import OUTCOME_UNKNOWN, Reply
+from .protocol import OUTCOME_UNKNOWN, OpError, Reply
+from .transport import Http, UrllibHttp
 
 # The names Archon itself lets through to a plugin, plus the two the stock plugin reads.
 SAFE_ENV = {"PATH", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "TEMP", "TMP", "HOME", "USERPROFILE", "HOMEDRIVE",
@@ -63,14 +65,18 @@ def run_child(
 
 
 class CodeHostBackend:
-    def __init__(self, config: Config, env: Mapping[str, str]):
+    def __init__(
+        self, config: Config, env: Mapping[str, str], http: Http | None = None
+    ):
+        self._config = config
+        self._http: Http = http if http is not None else UrllibHttp()
         self._path, self._timeout, self._env = (
             config.github_plugin,
             config.child_timeout,
             env,
         )
         self._metadata: dict[str, Any] | None = None
-        self._spent = 0.0  # seconds the metadata read took: it comes out of the same budget as the operation
+        self._spent = 0.0  # seconds the metadata read and the CI count took: out of the operation's own budget
         self.metadata_error: str | None = None
 
     def metadata(self) -> dict[str, Any]:
@@ -135,10 +141,47 @@ class CodeHostBackend:
             text = text.replace(form, "[REDACTED]")
         return text.encode("utf-8")
 
+    def _hold_ready(self, request: dict) -> Reply | None:
+        """The answer when `pr.ready` must wait: too many pull requests in CI, or their number is not known."""
+        limit = self._config.max_changes_in_ci
+        if limit is None:
+            return None
+        started = time.monotonic()
+        try:
+            busy = ci_slots.others_in_ci(
+                request,
+                self._config,
+                self._env.get("ARCHON_FORGE_TOKEN", ""),
+                self._http,
+                (self._timeout - self._spent) / 2,  # the rest is for the operation
+            )
+        except OpError as error:
+            return protocol.failure(
+                request,
+                "pr.ready",
+                kind="unavailable",
+                message="nothing was written: the pull requests in CI could not be counted "
+                f"({error.message}); try again",
+            )
+        self._spent += time.monotonic() - started
+        if len(busy) < limit:
+            return None
+        numbers = ", ".join(f"#{n}" for n in sorted(busy))
+        return protocol.failure(
+            request,
+            "pr.ready",
+            kind="rate_limited",
+            message=f"not now, nothing was written: {len(busy)} other pull request(s) of this account are being "
+            f"checked ({numbers}) and the limit is {limit}; try again in 10 minutes",
+        )
+
     def handle(self, op: str, raw: bytes, request: dict | None) -> Reply:
         shape = request or {}
         try:
             self.metadata()
+            held = self._hold_ready(shape) if op == "pr.ready" else None
+            if held is not None:
+                return held
             out, err, code = run_child(
                 self._path or "",
                 ["op", op],

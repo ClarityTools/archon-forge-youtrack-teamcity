@@ -92,8 +92,8 @@ def build(
     env: Mapping[str, str] | None = None,
     ci_http: Any = None,
 ) -> dict[str, Backend]:
-    """The three backends for one run. `transport` replaces the tracker's HTTP and `ci_http` TeamCity's (tests);
-    `env` is the run's environment."""
+    """The three backends for one run. `transport` replaces the tracker's HTTP and `ci_http` TeamCity's and the CI
+    count's (tests); `env` is the run's environment."""
     from .ci import (
         CiBackend,  # imported here: the backends import this module's constants
     )
@@ -106,7 +106,7 @@ def build(
     return {
         TRACKER: TrackerBackend(config, transport=transport),
         CI: ci if ci is not None else CiStub(),
-        CODE_HOST: CodeHostBackend(config, env if env is not None else {}),
+        CODE_HOST: CodeHostBackend(config, env if env is not None else {}, ci_http),
     }
 
 

@@ -68,6 +68,7 @@ class Config:
     teamcity: TeamCityConfig | None = None
     allow_merge: bool = False
     allow_close: bool = False
+    max_changes_in_ci: int | None = None  # None: no limit
 
     @property
     def allowed_operations(self) -> frozenset[str]:
@@ -337,13 +338,29 @@ def load(path: str | os.PathLike[str] | None, env: Mapping[str, str]) -> Config:
         value = raw.get(key, False)
         _need(isinstance(value, bool), f"{key} must be true or false")
         allowed[key] = value
+    teamcity = _teamcity(raw.get("teamcity"))
+    max_changes = raw.get("max_changes_in_ci")
+    _need(
+        "max_changes_in_ci" not in raw
+        or (
+            isinstance(max_changes, int)
+            and not isinstance(max_changes, bool)
+            and max_changes > 0
+        ),
+        "max_changes_in_ci must be a positive integer",
+    )
+    _need(
+        max_changes is None or teamcity is not None,
+        "max_changes_in_ci needs the teamcity section: it says which checks still run",
+    )
     return Config(
         tuple(hosts),
         _repos(raw.get("repos"), hosts),
         _youtrack(raw.get("youtrack")),
         plugin,
         float(timeout),
-        _teamcity(raw.get("teamcity")),
+        teamcity,
         allow_merge=allowed["allow_merge"],
         allow_close=allowed["allow_close"],
+        max_changes_in_ci=max_changes,
     )

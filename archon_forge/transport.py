@@ -1,6 +1,6 @@
-"""The CI backend's HTTP transport: bytes out, bytes in, no redirect, one pinned origin, one bearer header.
+"""The HTTP transport of the CI backend and the CI count (`ci_slots.py`): bytes out, bytes in, no redirect, one pinned origin, one bearer header.
 
-TeamCity (JSON and text) rides on it. YouTrack does not: its one transport is the package's YouTrack client's (`yt_client`). It never follows a
+TeamCity (JSON and text) and the code host's list of open pull requests ride on it. YouTrack does not: its one transport is the package's YouTrack client's (`yt_client`). It never follows a
 redirect, because urllib would copy the Authorization header to wherever the redirect points. A path must be a
 plain path on the one origin the configuration names. The token is read by `credentials.read_token`, handed in
 once, and goes only into the Authorization header: never into a URL, a message or an answer.

@@ -296,6 +296,7 @@ def test_every_host_in_the_folder_is_on_the_allow_list(tmp_path):
         "127.0.0.1",
         "::1",
         "github.com",
+        "api.github.com",
         "gitlab.com",
         "example.test",
     }

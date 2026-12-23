@@ -188,6 +188,7 @@ answer.
   "child_timeout_seconds": 25,
   "allow_merge": false,
   "allow_close": false,
+  "max_changes_in_ci": 3,
   "teamcity": {
     "base_url": "https://teamcity.example.test",
     "token_file": "/absolute/path/to/teamcity-token",
@@ -224,6 +225,13 @@ answer.
 - The path comes from `--config`, or from the environment variable `ARCHON_FORGE_CONFIG` when the argument is absent.
 - `hosts`: the hosts the plugin claims.
 - `allow_merge`, `allow_close` (optional booleans, default `false`): see "What this plugin refuses by default".
+- `max_changes_in_ci` (optional positive integer, default no limit; needs the `teamcity` section): how many of this
+  account's pull requests may be in CI at once. `pr.ready` starts CI, so before it is forwarded the plugin lists the open
+  pull requests of the repository (GraphQL, with the code host token) and asks TeamCity which of the OTHER non-draft ones
+  by the same account have a queued or running build at their head. At the limit the answer is `rate_limited` with outcome
+  `refused`; when the count cannot be read it is `unavailable` with outcome `refused`. Nothing is written in either case.
+  A pull request already out of draft is forwarded. A pull request TeamCity has not queued a build for yet is not counted,
+  so two `pr.ready` in quick succession can both pass. Without the key there is no extra request.
 - `repos` (required): exactly ONE repository, on a claimed host (a list of one). The tracker project and the TeamCity
   branch names carry no repository, so a second one would read the first one's tickets and checks as its own: the
   configuration is refused with more than one. A tracker request for any other repository is `invalid_request`, before
@@ -305,7 +313,8 @@ way is assumed, NOT ESTABLISHED.
 ## Credentials
 
 - `ARCHON_FORGE_TOKEN` (the one token Archon passes) is the code host token. The plugin hands it to the stock child, with
-  `GITHUB_URL` and the same short environment Archon allows, and nothing else.
+  `GITHUB_URL` and the same short environment Archon allows, and nothing else. With `max_changes_in_ci` set, the plugin
+  also sends it to the repository's host (`api.github.com` for `github.com`), over `https`, to list the open pull requests.
 - The configuration file, every token file and the queue-limit file are opened by one checked reader,
   `fileguard.read_checked` (no symbolic link, a regular file, the right owner, no forbidden permission bits, a safe
   directory, a size limit); `tests/test_forge_wiring.py` fails if any other module opens a file that way. Every token the
